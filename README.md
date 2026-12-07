@@ -2,36 +2,43 @@
 
 A no-code portfolio builder for businesses. Pick a template, edit it in place and publish a portfolio for your business without writing code.
 
-## Status
+This is the version 2 rebuild on branch `redesign/nextjs-supabase`. The old version 1 app was React 18, Vite 4, Chakra UI 2 and Firebase 10. It is replaced on this branch by Next.js, Tailwind CSS, shadcn/ui and Supabase. Main still has the old app until this rebuild is tested and approved.
 
-This is an unfinished prototype from 2023, last updated in July 2024. The landing page, dashboard and templates render, but sign up and sign in do not work yet. The buttons on those pages only link to the dashboard. The dashboard shows hardcoded sample data.
+## What it does
 
-## What the app has
-
-- Landing page: a hero with a typing animation, an About section, a Showcase of sample portfolios and a footer
-- Sign up and login pages with email and password forms, a Google sign in button and a password reset page
-- Dashboard: a welcome card, a saved draft and five template cards to choose from
-- Template 1: a full portfolio page with header, services, samples and footer. Click the edit buttons to open modals for the header, body and samples
-- Template 2: a second portfolio layout with a header and hero section
-- Dark mode toggle and a custom Chakra UI theme
+- Sign up with email and password, or sign in with Google
+- Dashboard shows only your own portfolios
+- Create a portfolio by picking Template 1 or Template 2 and choosing a slug
+- Edit the business name, tagline, about, contact details, services and samples in the editor, with a live preview
+- Upload a hero image, logo or sample image to Supabase Storage
+- Publish a portfolio at `/p/your-business-slug` and unpublish it when needed
+- Public pages show only published portfolios. Drafts and missing slugs show a 404 page
 
 ## Tech stack
 
-- React 18 with Vite 4
-- Chakra UI 2 for components
-- React Router 6 for the pages
-- Framer Motion for animations
-- Firebase 10 for Auth, Firestore and Storage
-- react-icons and react-toastify
+- Next.js 15 with App Router and TypeScript
+- Tailwind CSS 4
+- shadcn/ui components on Radix UI
+- Supabase PostgreSQL, Supabase Auth and Supabase Storage
+- React Hook Form and Zod for editor forms
+- Vercel for hosting
 
 ## Run it locally
 
+You need Node.js 20 or higher and a Supabase project.
+
 ```bash
 npm install
-npm start
+cp .env.example .env.local
 ```
 
-The app opens at `http://localhost:5173`.
+Fill in `.env.local` with your Supabase project values. Never commit `.env.local`.
+
+```bash
+npm run dev
+```
+
+The app opens at `http://localhost:3000`.
 
 Build it with:
 
@@ -39,25 +46,52 @@ Build it with:
 npm run build
 ```
 
-Preview the build with:
+Check it with:
 
 ```bash
-npm run serve
+npm run lint
 ```
 
-## Things that are not working yet
+## Supabase setup
 
-- Sign up does nothing. The create account function in `src/pages/landing/Signup.jsx` is commented out, the inputs have no save action and the Create your Account button only links to `/dashboard`.
-- Login does nothing. The button in `src/pages/landing/Login.jsx` only links to `/dashboard`. There is no sign in check and no auth guard on the dashboard route.
-- The dashboard is hardcoded. It says "Welcome back, Mankind243!" and shows the email mayowamakinde@gmail.com for every visitor. The Verify account button has no action.
-- The Firebase helpers in `src/api/index.jsx` are all commented out except for a random colour helper. Only the Firebase config in `src/api/firebase.jsx` is live. It is hardcoded in the code instead of using environment variables.
-- The dashboard lists five templates, but only two exist. Minimalist, Business, Photography, Developer and Designer all open either Template 1 or Template 2.
-- The Showcase has six sample portfolios, but they all link to the same site, https://www.mankind-portfolio.vercel.app. Those links are commented out in the code.
-- The About section has six feature cards, but "Accessible" is repeated four times with the same text.
-- Template 1 still has Lorem ipsum text on its homepage. Template 2 repeats the landing page copy.
-- The footer social links all point to http://github/mayormankind.com, which is not a real link.
-- The Edit page in `src/pages/user/EditPage.jsx` is an empty stub with no route. There is no catch-all 404 route in `src/App.jsx` even though an ErrorPage exists.
-- The test in `src/App.test.js` looks for "learn chakra" text that is not in the app. It imports a `./test-utils` file that does not exist.
-- `index.html` still says the site was created with Create React App, even though the app now runs on Vite.
-- Some images in `public/images` are very large, including dev.jpg at 3.7 MB, photography.jpg at 5.3 MB and tailor.jpg at 4.4 MB.
-- No live site link is set on the repo and there is no deploy config.
+1. Create a Supabase project named HoistMe.
+2. Run `supabase/migrations/0001_hoistme.sql` in the Supabase SQL editor. This creates the tables `profiles`, `templates`, `portfolios` and `portfolio_sections`, Row Level Security policies, the two seed templates and the Storage bucket policy for `portfolio-images`.
+3. Create the Storage bucket `portfolio-images` as public, if the migration did not create it.
+4. To seed the three Showcase sample portfolios, create a demo account first, then replace `DEMO_USER_ID` in `supabase/seed.sql` with that user id and run the file. The samples load at `/p/asoge-tailoring`, `/p/fola-the-tailor` and `/p/weavetheweevil`.
+5. To turn on Google sign in, add the Google client id and secret in Supabase Auth and set the redirect URL to your Vercel preview and production URLs. Email sign in works without Google.
+6. Add the environment variables to Vercel: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for server use only.
+
+## Project structure
+
+```text
+├── app/
+│   ├── page.tsx                  # Landing page
+│   ├── (auth)/                   # Login, signup and password reset
+│   ├── auth/callback/route.ts    # Supabase auth callback
+│   ├── dashboard/                # Portfolio list, create and editor
+│   ├── p/[slug]/page.tsx         # Published portfolio
+│   └── settings/page.tsx         # Display name and sign out
+├── components/
+│   ├── ui/                       # shadcn/ui style components
+│   ├── templates/                # Template 1 and Template 2 renderers
+│   ├── dashboard/                # Portfolio actions
+│   └── editor/                   # Portfolio editor with live preview
+├── lib/
+│   ├── supabase/                 # Browser, server and middleware clients
+│   ├── actions/                  # Auth and portfolio server actions
+│   ├── validation.ts             # Zod schemas
+│   ├── slug.ts                   # Slug rules
+│   └── sample-portfolios.ts      # Showcase samples
+├── supabase/
+│   ├── migrations/0001_hoistme.sql
+│   └── seed.sql                  # Showcase sample portfolios
+├── public/
+└── .env.example
+```
+
+## Things to know
+
+- There is no Supabase project yet, so auth, saving and publishing have not been tested live. The build and lint pass, but the live check needs a real Supabase project with the migration run.
+- Template switching after creation is allowed in the editor, but both templates use the same section data, so switching is safe in version 1.
+- Version 1 does not have drag and drop reordering, custom colours per portfolio, custom domains, team members, analytics or payments.
+- The old large images from version 1 are not carried over. New sample images should be small and optimised.
